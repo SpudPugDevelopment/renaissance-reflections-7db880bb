@@ -160,5 +160,46 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
   }
+}
+
+@layer utilities {
+  .font-display { font-family: var(--font-display); letter-spacing: 0.05em; }
+  .font-serif-verse { font-family: var(--font-serif); }
+  .text-gold { color: var(--gold); }
+  .bg-parchment { background-color: var(--parchment); }
+  .text-ink { color: var(--ink); }
+  .gradient-vignette { background-image: var(--gradient-vignette); }
+  .gradient-gold { background-image: var(--gradient-gold); }
+  .shadow-cathedral { box-shadow: var(--shadow-cathedral); }
+  .shadow-glow { box-shadow: var(--shadow-glow); }
+  .text-gold-gradient {
+    background: var(--gradient-gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .grain {
+    position: relative;
+  }
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.18;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.6'/></svg>");
+  }
+  @keyframes ember {
+    0%, 100% { opacity: 0.6; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(-4px); }
+  }
+  .animate-ember { animation: ember 4s ease-in-out infinite; }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .animate-fade-up { animation: fade-up 1s var(--transition-smooth) both; }
 }
