@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { getDailyVerse } from "@/lib/verses";
+import { Bell, BellRing, MessageCircle, Share2 } from "lucide-react";
+import { getDailyVerse, getOrCreateUserId } from "@/lib/verses";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,15 +38,16 @@ function useCountdownToMidnight() {
 }
 
 function Index() {
-  const { verse, dayKey } = useMemo(() => getDailyVerse(), []);
+  const [userId, setUserId] = useState<string>("anon");
+  useEffect(() => setUserId(getOrCreateUserId()), []);
+
+  const { verse, dayKey } = useMemo(() => getDailyVerse(userId), [userId]);
   const countdown = useCountdownToMidnight();
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
-    const seenKey = `wtf-seen-${dayKey}`;
-    if (typeof window !== "undefined" && window.localStorage.getItem(seenKey)) {
-      setRevealed(true);
-    }
+    if (typeof window === "undefined") return;
+    if (window.localStorage.getItem(`wtf-seen-${dayKey}`)) setRevealed(true);
   }, [dayKey]);
 
   const reveal = () => {
@@ -64,9 +66,9 @@ function Index() {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      {/* Backdrop art */}
       <div className="absolute inset-0">
         <img
+          key={verse.art}
           src={verse.art}
           alt=""
           aria-hidden
@@ -80,7 +82,6 @@ function Index() {
       </div>
 
       <div className="relative z-10 flex min-h-screen flex-col">
-        {/* Header */}
         <header className="flex items-center justify-between px-6 py-6 md:px-12">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-full gradient-gold shadow-glow animate-ember" />
@@ -91,16 +92,17 @@ function Index() {
               </p>
             </div>
           </div>
-          <p className="hidden font-serif-verse text-sm italic text-foreground/60 md:block">
-            {longDate}
-          </p>
+          <div className="flex items-center gap-4">
+            <p className="hidden font-serif-verse text-sm italic text-foreground/60 md:block">
+              {longDate}
+            </p>
+            <ReminderButton />
+          </div>
         </header>
 
-        {/* Verse stage */}
         <section className="flex flex-1 items-center justify-center px-6 pb-16 pt-8 md:px-12">
           <article className="relative w-full max-w-3xl">
             <div className="relative overflow-hidden rounded-sm border border-[color:var(--gold)]/30 bg-card/40 p-8 shadow-cathedral backdrop-blur-md md:p-14">
-              {/* Ornate corners */}
               <CornerOrnaments />
 
               <p className="text-center font-display text-[10px] tracking-[0.5em] text-gold/80">
@@ -110,7 +112,7 @@ function Index() {
               {!revealed ? (
                 <div className="mt-10 flex flex-col items-center gap-8 py-10">
                   <p className="max-w-md text-center font-serif-verse text-lg italic text-foreground/80">
-                    A new verse has been chosen from the depths of scripture.
+                    A new verse has been chosen for you from the depths of scripture.
                     Brace yourself.
                   </p>
                   <button
@@ -141,7 +143,11 @@ function Index() {
                     {verse.context}
                   </p>
 
-                  <div className="mt-12 flex flex-col items-center gap-3 border-t border-[color:var(--gold)]/20 pt-8">
+                  <ShareRow
+                    text={`"${verse.text}" — ${verse.reference}`}
+                  />
+
+                  <div className="mt-10 flex flex-col items-center gap-3 border-t border-[color:var(--gold)]/20 pt-8">
                     <p className="font-display text-[10px] tracking-[0.4em] text-foreground/50">
                       NEXT VERSE IN
                     </p>
@@ -167,9 +173,164 @@ function Index() {
   );
 }
 
+function ShareRow({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = typeof window !== "undefined" ? window.location.href : "https://wtfbibleverses.app";
+  const fullText = `${text}\n\nvia WTF Bible Verses`;
+
+  const tweet = `https://twitter.com/intent/tweet?text=${encodeURIComponent(fullText)}&url=${encodeURIComponent(url)}`;
+  const fb = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(fullText)}`;
+  const sms = `sms:?&body=${encodeURIComponent(`${fullText} ${url}`)}`;
+
+  const nativeShare = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: "WTF Bible Verses", text: fullText, url });
+        return;
+      } catch {/* user cancelled */}
+    }
+    try {
+      await navigator.clipboard.writeText(`${fullText} ${url}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {/* noop */}
+  };
+
+  return (
+    <div className="mt-10 flex flex-col items-center gap-4">
+      <p className="font-display text-[10px] tracking-[0.4em] text-foreground/50">
+        ✦ SPREAD THE GOSPEL ✦
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <ShareLink href={sms} label="Message" icon={<MessageCircle className="h-4 w-4" />} />
+        <ShareLink href={fb} label="Facebook" icon={<FbIcon />} external />
+        <ShareLink href={tweet} label="X" icon={<XIcon />} external />
+        <button
+          onClick={nativeShare}
+          className="inline-flex items-center gap-2 rounded-sm border border-[color:var(--gold)]/40 bg-transparent px-4 py-2 font-display text-[10px] tracking-[0.3em] text-gold/90 transition-all hover:border-[color:var(--gold)] hover:text-gold hover:shadow-glow"
+        >
+          <Share2 className="h-4 w-4" />
+          {copied ? "COPIED" : "SHARE"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ShareLink({
+  href,
+  label,
+  icon,
+  external,
+}: {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  external?: boolean;
+}) {
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className="inline-flex items-center gap-2 rounded-sm border border-[color:var(--gold)]/40 bg-transparent px-4 py-2 font-display text-[10px] tracking-[0.3em] text-gold/90 transition-all hover:border-[color:var(--gold)] hover:text-gold hover:shadow-glow"
+    >
+      {icon}
+      {label.toUpperCase()}
+    </a>
+  );
+}
+
+function FbIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+      <path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.7c0-.9.3-1.6 1.6-1.6h1.6V4.2c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.6H7.6V14h2.7v8h3.2z" />
+    </svg>
+  );
+}
+
+function XIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+      <path d="M18.244 2H21l-6.52 7.45L22 22h-6.94l-4.54-5.94L5.3 22H2.54l6.97-7.97L2 2h7.1l4.1 5.42L18.244 2zm-2.43 18h1.86L7.27 4H5.3l10.514 16z" />
+    </svg>
+  );
+}
+
+const REMINDER_KEY = "wtf-reminder-on";
+const REMINDER_LAST_KEY = "wtf-reminder-last";
+
+function ReminderButton() {
+  const [enabled, setEnabled] = useState(false);
+  const [supported, setSupported] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    setSupported(true);
+    setEnabled(
+      window.localStorage.getItem(REMINDER_KEY) === "1" &&
+        Notification.permission === "granted",
+    );
+  }, []);
+
+  // Local daily check while the tab is open
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const last = window.localStorage.getItem(REMINDER_LAST_KEY);
+      if (last !== today && Notification.permission === "granted") {
+        new Notification("📜 Today's WTF Bible Verse", {
+          body: "Your daily dose of sacred chaos is ready. Tap to reveal.",
+        });
+        window.localStorage.setItem(REMINDER_LAST_KEY, today);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 60_000);
+    return () => clearInterval(id);
+  }, [enabled]);
+
+  const toggle = async () => {
+    if (!supported) {
+      alert("Daily reminders aren't supported in this browser.");
+      return;
+    }
+    if (enabled) {
+      window.localStorage.removeItem(REMINDER_KEY);
+      setEnabled(false);
+      return;
+    }
+    const perm =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+    if (perm === "granted") {
+      window.localStorage.setItem(REMINDER_KEY, "1");
+      setEnabled(true);
+      new Notification("🔔 Daily reminder set", {
+        body: "We'll nudge you each day with a fresh WTF verse.",
+      });
+    }
+  };
+
+  return (
+    <button
+      onClick={toggle}
+      title={enabled ? "Daily reminder on" : "Enable daily reminder"}
+      className="inline-flex items-center gap-2 rounded-sm border border-[color:var(--gold)]/40 bg-transparent px-3 py-2 font-display text-[10px] tracking-[0.3em] text-gold/90 transition-all hover:border-[color:var(--gold)] hover:text-gold hover:shadow-glow"
+    >
+      {enabled ? (
+        <BellRing className="h-4 w-4 animate-ember" />
+      ) : (
+        <Bell className="h-4 w-4" />
+      )}
+      <span className="hidden sm:inline">{enabled ? "REMINDER ON" : "REMIND ME"}</span>
+    </button>
+  );
+}
+
 function CornerOrnaments() {
-  const cls =
-    "pointer-events-none absolute h-6 w-6 border-[color:var(--gold)]/60";
+  const cls = "pointer-events-none absolute h-6 w-6 border-[color:var(--gold)]/60";
   return (
     <>
       <div className={`${cls} left-3 top-3 border-l border-t`} />
