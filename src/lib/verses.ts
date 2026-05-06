@@ -91,13 +91,43 @@ const RAW: Omit<Verse, "art">[] = [
   },
 ];
 
-export const VERSES: Verse[] = RAW.map((v, i) => ({ ...v, art: ART[i % ART.length] }));
+export const VERSES: Verse[] = RAW.map((v) => ({ ...v, art: ART[0] }));
+export const ART_COUNT = ART.length;
 
-export function getDailyVerse(date = new Date()): { verse: Verse; index: number; dayKey: string } {
-  // Stable per-day index based on UTC day
-  const dayKey = date.toISOString().slice(0, 10);
-  let hash = 0;
-  for (let i = 0; i < dayKey.length; i++) hash = (hash * 31 + dayKey.charCodeAt(i)) >>> 0;
-  const index = hash % VERSES.length;
-  return { verse: VERSES[index], index, dayKey };
+function hashString(s: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
 }
+
+export function getDayKey(date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function getOrCreateUserId(): string {
+  if (typeof window === "undefined") return "anon";
+  const KEY = "wtf-user-id";
+  let id = window.localStorage.getItem(KEY);
+  if (!id) {
+    id =
+      (crypto.randomUUID && crypto.randomUUID()) ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem(KEY, id);
+  }
+  return id;
+}
+
+export function getDailyVerse(
+  userId: string,
+  date = new Date(),
+): { verse: Verse; dayKey: string } {
+  const dayKey = getDayKey(date);
+  const verseIdx = hashString(`${userId}::${dayKey}`) % VERSES.length;
+  const artIdx = hashString(`art::${dayKey}`) % ART.length;
+  const verse = { ...VERSES[verseIdx], art: ART[artIdx] };
+  return { verse, dayKey };
+}
+
