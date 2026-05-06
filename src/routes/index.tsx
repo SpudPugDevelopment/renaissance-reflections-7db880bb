@@ -199,7 +199,7 @@ function ShareRow({ text }: { text: string }) {
   return (
     <div className="mt-10 flex flex-col items-center gap-4">
       <p className="font-display text-[10px] tracking-[0.4em] text-foreground/50">
-        ✦ SPREAD THE GOSPEL ✦
+        ✦ SPREAD THE WORD ✦
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         <ShareLink href={sms} label="Message" icon={<MessageCircle className="h-4 w-4" />} />
